@@ -32,6 +32,10 @@ https://psx.arthus.net/sdk/Psy-Q/DOCS/Devrefs/os.pdf
 
 
 
+==================
+
+
+
 Éventuellement:
 
 
@@ -54,9 +58,7 @@ https://en.wikipedia.org/wiki/List\_of\_Net\_Yaroze\_games
 
 
 
-
-
-
+==================
 
 
 
@@ -137,8 +139,6 @@ De fait, le code est chargé à 0x80000000+ (KSEG0)
 
 
 On utilise KSEG1 (0xBF...) pour les accès aux périphériques (GPU, CD, SIO) ou quand on veut s'assurer que la lecture/écriture n'est pas optimisée par le cache. Pour une simple adresse RAM, c'est inutile mais pas dangereux.
-
-
 
 
 
