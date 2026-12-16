@@ -154,6 +154,26 @@ Ainsi, pour accèder au lecteur de CD, on peut utiliser l'adresse: 0xBF801800
 
 
 
+La PS1 n'a pas de MMU.
+
+
+
+Le BIOS de la PS1 propose des threads coopératifs.
+
+
+
+La mémoire vive de la PS1 s'élève à 2 Mo.
+
+
+
+La mémoire du GPU s'élève à 1 Mo.
+
+
+
+==================
+
+
+
 Au boot, le BIOS PS1 a deux descripteurs pré-ouverts au boot, pas trois :
 
 
