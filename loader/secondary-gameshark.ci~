@@ -1,0 +1,215 @@
+static void read_memory_card_for_gameshark_codes(void) {
+/*
+PSX Official Docs
+
+InitCARD
+Initialize Memory Card BIOS.
+Library Header File Introduced Documentation Date
+libcard.lib libapi.h 3.0 12/14/98
+Syntax
+void InitCARD(
+long val) Specify sharing with controller
+Explanation
+Initializes the Memory Card BIOS and enters an idle state. val specifies whether or not there is sharing with
+the controller. (0: not shared; 1: shared.)
+When the BIOS is subsequently put into operation by StartCARD(), the low-level interface functions that
+begin with “ _card” can be used directly.
+The Memory Card file system uses these interfaces internally, so InitCARD() needs to be executed before
+_bu_init().
+There is no effect on the controller.
+*/
+
+/*
+No $ PSX SPX File Error info
+
+File Error Numbers for B(54h) and B(55h)
+  00h okay (though many successful functions leave old error code unchanged)
+  02h file not found
+  06h bad device port number (tty2 and up)
+  09h invalid or unused file handle
+  10h general error (physical I/O error, unformatted, disk changed for old fcb)
+  11h file already exists error (create/undelete/rename)
+  12h tried to rename a file from one device to another device
+  13h unknown device name
+  16h sector alignment error, or fpos>=filesize, unknown seektype or ioctl cmd
+  18h not enough free file handles
+  1Ch not enough free memory card blocks
+  FFFFFFFFh invalid or unused file handle passed to B(55h) function
+*/
+
+    int32_t mc_fd; // assign to slot 1 or slot 2 filepath 
+    char slot;
+    char * save_file;
+    bool did_select_card = false; // can exit out before selecting
+    bool card_select_unsuccessful = false; // detect errors in reading save file
+
+    memory_card_init();
+    read_memory_card_controls();
+
+    while(!did_select_card) { 
+        j = padbuf[0][3] ^ 0xFF;
+        if(j == 0x40) { // X button
+            memory_card_and_controller_wait();
+            save_file = "bu00:TONYHAXINTGS";
+            did_select_card = true;
+            slot = 1;
+        } else if(j == 0x20) { // Circle button
+            memory_card_and_controller_wait();
+            save_file = "bu10:TONYHAXINTGS";
+            did_select_card = true;
+            slot = 2;
+        } else if(j == 0x10) { // Triangle button
+            memory_card_and_controller_wait();
+            break;	
+        }
+
+        if(did_select_card) {
+            debug_write("Select save file name for %s %d", memory_card_in_slot, slot);
+            debug_write("");
+            debug_write("%s increase the save file name's number", press_triangle);
+            debug_write("%s decrease the save file name's number", press_cross);
+            debug_write("%s confirm save file name selection", press_circle);
+            debug_write("");
+
+            char save_file_number = 0;
+            char previous_save_file_number = 0;
+            char selected_save_file_full_path[22]; // +2 for the number and the null terminator
+            bool first_run = true;
+            memory_card_and_controller_wait();
+
+            dont_scroll = true; // beautiful!
+
+            while(1)
+            {
+                j = padbuf[0][3] ^ 0xFF;
+
+                if(j == 0x40) { // Cross button
+                    if(save_file_number > 0)
+                    {
+                        save_file_number--;
+                    }
+                } else if(j == 0x10) { // Triangle button
+                    if(save_file_number < 14) // max number of save files per memory card is 15 (0-14)
+                    {
+                        save_file_number++;
+                    }
+                } else if(j == 0x20) { // Circle button
+                    break;
+                }
+
+                if((save_file_number != previous_save_file_number) || (first_run)) {
+                    debug_write("%s%d", save_file, save_file_number);
+                    save_file_number_select_wait(); // slow down
+
+                    if(first_run) {
+                        first_run = false;
+                    }
+                }
+
+                previous_save_file_number = save_file_number; // only update display on new selection or first run for starting reference
+            }
+            dont_scroll = false;
+
+            // where we're going, we don't need sdks
+
+            for (int i = 0; i < 17; i++) {
+                selected_save_file_full_path[i] = save_file[i];
+                }
+
+            // get ascii for string append
+            if(save_file_number < 10) // single digit
+            {
+                save_file_number += 0x30; // add 0x30 for 0-9
+                selected_save_file_full_path[17] = save_file_number;
+                selected_save_file_full_path[18] = '\0'; // null terminate
+
+                /* debug
+                for(char i = 0; i < 19; i++)
+                    debug_write("%x", selected_save_file_full_path[i]);
+                */
+            } else {
+                selected_save_file_full_path[17] = 0x31; // 1
+
+                if(save_file_number == 10) { // double digit values
+                    selected_save_file_full_path[18] = 0x30; // 0				
+                } else if(save_file_number == 11) {
+                    selected_save_file_full_path[18] = 0x31; // 1			
+                } else if(save_file_number == 12) {
+                    selected_save_file_full_path[18] = 0x32; // 2			
+                } else if(save_file_number == 13) {
+                    selected_save_file_full_path[18] = 0x33; // 3
+                } else if(save_file_number == 14) {
+                    selected_save_file_full_path[18] = 0x34; // 4				
+                }
+                
+                selected_save_file_full_path[19] = '\0'; // null terminate
+                /* debug
+                for(char i = 0; i < 20; i++)
+                    debug_write("%x", selected_save_file_full_path[i]);
+                */
+            }
+
+            mc_fd = FileOpen(selected_save_file_full_path, FILE_READ);
+
+            if(mc_fd == -1) {
+                memory_card_and_controller_wait();
+                debug_write("Can not open %s, read error %d", selected_save_file_full_path, GetLastError());
+                #if defined FREEPSXBOOT
+                    debug_write("Verify that the FreePSXBoot memory card has already been removed");
+                #endif
+                did_select_card = false;
+            } else if (mc_fd > 0) {
+                int32_t read;
+
+                read = FileRead(mc_fd, user_start, 0x2000); // read the entire file "TONYHAXINTGS" to the start of 'user RAM' (which will be cleared later before booting an executable). So 0x80010000-0x80012000 in RAM contains the contents of "TONYHAXINTGS". 
+                // 8192 % 64 = 128
+                FileClose(mc_fd);
+
+                if (read == -1) {
+                    memory_card_and_controller_wait();
+                    debug_write("Can not read %s, read error %d", selected_save_file_full_path, GetLastError());
+                    did_select_card = false;
+                } else {
+                    number_of_gameshark_code_lines = user_start[mc_base + 1];
+                    debug_write("%d code lines detected", number_of_gameshark_code_lines);
+
+                    uint8_t sum;
+                    uint8_t prev = 0;
+                    uint8_t next;
+                    uint8_t checksum_in_save_file = user_start[mc_base];
+
+                    for (int i = 0x103; i < 0x2000; i++)
+                    {
+                        //debug_write("%x: @ %x", &user_start[i], user_start[i]);
+                        next = user_start[i];
+                        sum = prev + next;
+                        sum &= 0xFF;
+                        prev = sum;
+                    }
+
+                    if(checksum_in_save_file == sum) {
+                        debug_write("%s checksum: %x verified", selected_save_file_full_path, sum);
+                        did_read_mc = 1; // set flag to parse codes uploaded to RAM, right before clearing RAM itself and booting the game
+                    } else {
+                        debug_write("%s checksum: %x did not match the expected checksum: %x!", selected_save_file_full_path, sum, checksum_in_save_file);
+                        debug_write("No codes enabled, %s may be corrupted", selected_save_file_full_path);
+                        did_select_card = false;
+                    }
+                }
+            }
+
+            if(!did_select_card) { // if this is untrue here we got an error, so display the controls again to user (we are still in gameshark code load loop pulling for input on if we should select the memory card in slot 1 or slot 2 to use)
+                card_select_unsuccessful = true;
+            }
+        }
+
+        if(card_select_unsuccessful) {
+            read_memory_card_controls(); // tell user the updated controls since we are out of the previously ran loop
+            card_select_unsuccessful = false; // only print to screen once
+        } else {
+            debug_write(""); // Vblank wait for controller input
+        }
+    }
+    
+    try_boot_cd(); // simply the easiest way to return
+};

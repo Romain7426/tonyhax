@@ -1,0 +1,52 @@
+
+static bool backdoor_cmd(uint_fast8_t cmd, const char * string) {
+	uint8_t cd_reply[16];
+
+	// Send command
+	cd_command(cmd, (const uint8_t *) string, strlen(string));
+
+	// Check if INT5, else fail
+	if (cd_wait_int() != 5) {
+		return false;
+	}
+
+	// Check length
+	uint_fast8_t reply_len = cd_read_reply(cd_reply);
+	if (reply_len != 2) {
+		return false;
+	}
+
+	// Check there is an error flagged
+	if (!(cd_reply[0] & 0x01)) {
+		return false;
+	}
+
+	// Check error code
+	if (cd_reply[1] != 0x40) {
+		return false;
+	}
+
+	return true;
+};
+
+static bool unlock_drive(void) {
+    debug_write("Drive region: %s", region_name);
+
+	// Note the kernel's implementation of strlen returns 0 for nulls.
+	if (
+			!backdoor_cmd(0x50, NULL) ||
+			!backdoor_cmd(0x51, "Licensed by") ||
+			!backdoor_cmd(0x52, "Sony") ||
+			!backdoor_cmd(0x53, "Computer") ||
+			!backdoor_cmd(0x54, "Entertainment") ||
+			!backdoor_cmd(0x55, p5_localized) ||
+			!backdoor_cmd(0x56, NULL)
+	) {
+		debug_write("Backdoor failed");
+		return false;
+	}
+
+	return true;
+};
+
+

@@ -1,0 +1,153 @@
+
+static bool backdoor_cmd(uint_fast8_t cmd, const char * string) {
+	uint8_t cd_reply[16];
+
+	// Send command
+	cd_command(cmd, (const uint8_t *) string, strlen(string));
+
+	// Check if INT5, else fail
+	if (cd_wait_int() != 5) {
+		return false;
+	}
+
+	// Check length
+	uint_fast8_t reply_len = cd_read_reply(cd_reply);
+	if (reply_len != 2) {
+		return false;
+	}
+
+	// Check there is an error flagged
+	if (!(cd_reply[0] & 0x01)) {
+		return false;
+	}
+
+	// Check error code
+	if (cd_reply[1] != 0x40) {
+		return false;
+	}
+
+	return true;
+};
+
+static bool unlock_drive(void) {
+    debug_write("Drive region: %s", region_name);
+
+	// Note the kernel's implementation of strlen returns 0 for nulls.
+	if (
+			!backdoor_cmd(0x50, NULL) ||
+			!backdoor_cmd(0x51, "Licensed by") ||
+			!backdoor_cmd(0x52, "Sony") ||
+			!backdoor_cmd(0x53, "Computer") ||
+			!backdoor_cmd(0x54, "Entertainment") ||
+			!backdoor_cmd(0x55, p5_localized) ||
+			!backdoor_cmd(0x56, NULL)
+	) {
+		debug_write("Backdoor failed");
+		return false;
+	}
+
+	return true;
+};
+
+
+static bool is_lid_open(void) {
+    uint8_t cd_reply[16];
+
+    // Issue Getstat command
+    // We cannot issue the BIOS CD commands yet because we haven't called CdInit
+    cd_command(CD_CMD_GETSTAT, NULL, 0);
+
+    // Always returns 3, no need to check
+    cd_wait_int();
+
+    // Always returns one, no need to check either
+    cd_read_reply(cd_reply);
+
+    return ((cd_reply[0] & 0x10) == 0x10);
+};
+
+
+
+static bool is_there_a_cd_huh(void) {
+    uint8_t cd_reply[16];
+
+    // Issue Getstat command
+    // We cannot issue the BIOS CD commands yet because we haven't called CdInit
+    cd_command(CD_CMD_GETSTAT, NULL, 0);
+
+    // Always returns 3, no need to check
+    cd_wait_int();
+
+    // Always returns one, no need to check either
+    cd_read_reply(cd_reply);
+
+    return ((cd_reply[0] & 0x10) == 0x10);
+};
+
+
+static bool licensed_drive(void) {
+    uint8_t getid_response[9];
+    unsigned char gid;
+
+    while(1) {
+        cd_command(CD_CMD_GETID,0,0);
+        gid = cd_wait_int();
+        if(gid!=5)
+            break;
+    }
+    
+    cd_wait_int();
+    cd_read_reply(getid_response);
+
+    if(getid_response[0]==0x02 && getid_response[1]==0x00 && getid_response[2]==0x20 && getid_response[3]==0x00) {
+        return true;
+    } else {
+        return false;
+    }   
+}
+
+
+
+static void re_cd_init(void) {
+    debug_write("BIOS re-init"); 
+    bios_reinitialize();
+    bios_inject_disc_error();
+    debug_write("Stopping Motor"); // Significantly improves reading data from disc
+    cd_command(CD_CMD_STOP, NULL, 0); cd_wait_int(); cd_wait_int();
+    
+    debug_write("CD init");
+    if (!CdInit()) {
+        debug_write("CD init failed");
+        return;
+    };
+};
+
+
+// PS2s more so then PS1 have a hardware/BIOS bug that results in a seek issue when doing massive seeks from say LBA 4 to 290000+ when dealing with 80 minute media, see https://github.com/socram8888/tonyhax/issues/24#issuecomment-1823585149
+static void cdr_80_min_assist(const uint32_t target_lba, uint8_t * data_buffer) {
+    if(target_lba > 1000) // Don't need it except for extremly large seeks, 1000 is a pretty small condition here tbh.
+    {
+        debug_write("80 Min CD seek assist activated");
+        const uint32_t seek_step[5] = { 
+            (target_lba/6),
+            ( (target_lba/6) * 2),
+            ( (target_lba/6) * 3),
+            ( (target_lba/6) * 4),
+            ( (target_lba/6) * 5),
+        };
+
+        for(int i = 0; i < 5; i++) {
+            if (CdReadSector(1, seek_step[i], data_buffer) != 1) {
+                debug_write("Failed to read sector at LBA: %d", seek_step[i]);
+            } else {
+                debug_write("Seeked to LBA: %d", seek_step[i]);
+            }					
+        }
+    }
+};
+
+
+
+
+
+

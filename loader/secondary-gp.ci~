@@ -1,0 +1,21 @@
+static void controller_input_start(void) {
+    controller_input = 1; // disable the repeat counter used in debug_write until controller input is done, see debugscreen.c
+    
+    // BIOS Function InitPAD(buf1,sz1,buf2,sz2)
+    address = (uint32_t *) GetB0Table()[0x12];
+    ((void (*)(uint8_t*,uint32_t,uint8_t*,uint32_t)) address)(padbuf[0],0x22,padbuf[1],0x22); // BIOS InitPAD(buf1,sz1,buf2,sz2) exec
+    
+    // BIOS Function StartPAD()
+    address = (void *) (GetB0Table()[0x13]);
+    ((void (*)(void)) address)();	// BIOS StartPad exec
+};
+
+
+static void controller_input_stop(void) { // this doubles as 'closing' the memory card functions
+    controller_input = 0; // Set debug_write back to normal (enable repeat counter) as controller input is done
+
+    // BIOS Function StopPAD()
+    address = (void *) (GetB0Table()[0x14]);
+    // StopPAD() as we are done using Joypad input
+    ((void (*)(void)) address)();	// BIOS StopPad exec
+};

@@ -1,0 +1,67 @@
+# Project: PS1-AlexFree
+# Makefile created by Dev-C++ 5.11
+
+CPP      = mipsel-none-elf-g++.exe
+CC       = mipsel-none-elf-gcc.exe
+WINDRES  = 
+OBJ      = SansNom2.o loader/ap-bypass.o loader/audio.o loader/bios.o loader/cdrom.o loader/cfgparse.o loader/crc.o loader/debugscreen.o loader/gameid-psx-exe.o loader/gpu.o loader/integrity.o loader/secondary.o loader/str.o loader/util.o
+LINKOBJ  = SansNom2.o loader/ap-bypass.o loader/audio.o loader/bios.o loader/cdrom.o loader/cfgparse.o loader/crc.o loader/debugscreen.o loader/gameid-psx-exe.o loader/gpu.o loader/integrity.o loader/secondary.o loader/str.o loader/util.o
+LIBS     = -L"C:/msys64/usr/local/psn00bsdk/lib"
+INCS     = -I"C:/msys64/usr/local/psn00bsdk/include"
+CXXINCS  = 
+BIN      = PS1-AlexFree.exe
+CXXFLAGS = $(CXXINCS) 
+CFLAGS   = $(INCS) 
+RM       = rm.exe -f
+
+.PHONY: all all-before all-after clean clean-custom
+
+all: all-before $(BIN) all-after
+
+clean: clean-custom
+	${RM} $(OBJ) $(BIN)
+
+$(BIN): $(OBJ)
+	$(CC) $(LINKOBJ) -o $(BIN) $(LIBS)
+
+SansNom2.o: SansNom2.c
+	$(CC) -c SansNom2.c -o SansNom2.o $(CFLAGS)
+
+loader/ap-bypass.o: loader/ap-bypass.c
+	$(CC) -c loader/ap-bypass.c -o loader/ap-bypass.o $(CFLAGS)
+
+loader/audio.o: loader/audio.c
+	$(CC) -c loader/audio.c -o loader/audio.o $(CFLAGS)
+
+loader/bios.o: loader/bios.c
+	$(CC) -c loader/bios.c -o loader/bios.o $(CFLAGS)
+
+loader/cdrom.o: loader/cdrom.c
+	$(CC) -c loader/cdrom.c -o loader/cdrom.o $(CFLAGS)
+
+loader/cfgparse.o: loader/cfgparse.c
+	$(CC) -c loader/cfgparse.c -o loader/cfgparse.o $(CFLAGS)
+
+loader/crc.o: loader/crc.c
+	$(CC) -c loader/crc.c -o loader/crc.o $(CFLAGS)
+
+loader/debugscreen.o: loader/debugscreen.c
+	$(CC) -c loader/debugscreen.c -o loader/debugscreen.o $(CFLAGS)
+
+loader/gameid-psx-exe.o: loader/gameid-psx-exe.c
+	$(CC) -c loader/gameid-psx-exe.c -o loader/gameid-psx-exe.o $(CFLAGS)
+
+loader/gpu.o: loader/gpu.c
+	$(CC) -c loader/gpu.c -o loader/gpu.o $(CFLAGS)
+
+loader/integrity.o: loader/integrity.c
+	$(CC) -c loader/integrity.c -o loader/integrity.o $(CFLAGS)
+
+loader/secondary.o: loader/secondary.c
+	$(CC) -c loader/secondary.c -o loader/secondary.o $(CFLAGS)
+
+loader/str.o: loader/str.c
+	$(CC) -c loader/str.c -o loader/str.o $(CFLAGS)
+
+loader/util.o: loader/util.c
+	$(CC) -c loader/util.c -o loader/util.o $(CFLAGS)
